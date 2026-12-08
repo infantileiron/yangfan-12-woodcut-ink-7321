@@ -1,0 +1,53 @@
+{
+  "title": "松螺版房·木刻墨层转印复核",
+  "subtitle": "把不同纸面的试印读数统一成相对历史分位，为印版补墨与批次隔离提供依据。",
+  "team": "松螺版房印前组 · 9 人，小批量制作双纸种木刻版画",
+  "workflow": "印工在同一印版上按纸面试印，抄写光密度和纸重。负责人按纸种在旧试印册找相似读数，临开印时才复盘墨层偏移。",
+  "pain_points": [
+    "竹纸和棉纸吸墨水平不同，同一光密度读数不能用相同的硬阈值。",
+    "光密度仪的离散刻度会让大量样张并列，直接顺序编号造成分位偏差。",
+    "轻微补墨偏差会拖动整批位置，逐张找极端样张难以发现。"
+  ],
+  "upstream": "接收试印光密度和转印后单位面积墨层增重，按纸面及试印批录入。",
+  "downstream": "领印员拿到纸面批次漂移和补测样张清单，据此先复测再择机开印。",
+  "labels": {"datasets":"试印读数","runs":"分位定位单","results":"转印分位","handoff":"印前复测交接","input":"印样 CSV","action":"试印墨层复核"},
+  "algorithm": "纸面内经验分位数变换与留出批次漂移",
+  "method": "仅对基准片建立每纸种、每指标的排序表，按（小于读数的数量 + 0.5×等于读数的数量）/ 样本量映射到 [0,1]，相同读数取并列秩；超出基准取 0 或 1。待查片两指标均衡比较，任何单项进入两侧极端则复测。批次漂移以该批两维分位中位数相对于独立留出片中位数的最大绝对变化为口径，同时给出各指标 KS 距离作为描述量。单批偏移阈值固定为 20 个百分点，单张尾部阈值由用户设定。",
+  "seed_name": "松螺_藏书票试印墨层_2026-11-25.csv",
+  "scenario": [
+    "08:10 印工导出松螺_藏书票试印墨层_2026-11-25.csv。",
+    "08:25 检查厚竹纸与压光棉纸各自 72 张基准、24 张留出，两种纸各有 8 张待查。",
+    "08:45 以双侧 10% 尾部阈值提交分位定位单。",
+    "08:50 检查 SL-Z01 光密度为历史最低之外，SL-C01 同时保留为常规抽检。",
+    "09:02 拉取批漂移清单，竹纸批整体向低位移动，棉纸批维持试印。",
+    "09:15 复核员签发隔离批样张，由领印员复测两项读数。"
+  ],
+  "columns": [
+    {"key":"sample_id","label":"试印片","type":"text"},
+    {"key":"split","label":"试印阶段","type":"text","choices":["基准","留出","待查"]},
+    {"key":"paper","label":"承印纸面","type":"text","choices":["厚竹纸","压光棉纸"]},
+    {"key":"batch","label":"试印批编号","type":"text"},
+    {"key":"density","label":"反射光密度","type":"number","min":0.1,"max":3},
+    {"key":"ink_mass","label":"墨层增重（mg/m²）","type":"number","min":50,"max":3000}
+  ],
+  "parameter": {"key":"tail_fraction","label":"单侧尾部比例","default":0.1,"min":0.01,"max":0.25,"step":0.01,"description":"任一指标低于或等于尾部比例，或高于或等于 1 减去尾部比例时安排复测。"},
+  "result_columns": [
+    {"key":"sample_id","label":"试印片"},
+    {"key":"batch","label":"试印批"},
+    {"key":"paper","label":"承印纸"},
+    {"key":"density_percentile","label":"光密度历史分位（%）"},
+    {"key":"ink_mass_percentile","label":"墨层增重历史分位（%）"},
+    {"key":"extremeness","label":"双指标最大偏离中央分位（pp）"},
+    {"key":"decision","label":"单张处置"}
+  ],
+  "chart": {"key":"extremeness","label":"偏离中央分位（百分点）"},
+  "verification": {
+    "path":"/api/domain/proof-batch-drift/{run_id}",
+    "assertions":[
+      {"sample_id":"SL-Z01","key":"density_percentile","value":0},
+      {"sample_id":"SL-Z01","key":"decision","value":"复测墨层"},
+      {"sample_id":"SL-C01","key":"density_percentile","min":35,"max":70},
+      {"sample_id":"SL-C01","key":"decision","value":"常规抽检"}
+    ]
+  }
+}
