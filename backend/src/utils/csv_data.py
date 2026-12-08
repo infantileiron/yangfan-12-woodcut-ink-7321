@@ -58,6 +58,8 @@ def digest(rows):
 
 
 def spreadsheet_safe(value):
+    if isinstance(value, bool):
+        return "是" if value else "否"
     if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")):
         return "'" + value
     return value
